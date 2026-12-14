@@ -1,4 +1,5 @@
 using System;
+using MathDebbuger;
 using UnityEngine;
 
 public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
@@ -13,7 +14,8 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
 
     public override int GetHashCode()
     {
-        throw new NotImplementedException();
+        return GetColumn(0).GetHashCode() ^ (GetColumn(1).GetHashCode() << 2) ^ (GetColumn(2).GetHashCode() >> 2) ^
+               (GetColumn(3).GetHashCode() >> 1);
     }
 
     public float M00;
@@ -203,7 +205,7 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
     {
         get
         {
-            Vector3 scales = LossyScale;
+            Vec3 scales = LossyScale;
             
             float rm00 = M00 / scales.x;
             float rm10 = M10 / scales.x;
@@ -226,13 +228,13 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
                 {
                     factor = 1 + rm00 - rm11 - rm22;
 
-                    result = new MyQuaternion(factor, rm10 + rm01, rm20 + rm02, rm12 - rm21);
+                    result = new MyQuaternion(factor, rm10 + rm01, rm20 + rm02, rm21 - rm12);
                 }
                 else
                 {
                     factor = 1 - rm00 + rm11 - rm22;
 
-                    result = new MyQuaternion(rm01 + rm10, factor, rm12 + rm21, rm20 - rm02);
+                    result = new MyQuaternion(rm01 + rm10, factor, rm12 + rm21, rm02 - rm20);
                 }
             }
             else
@@ -241,13 +243,13 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
                 {
                     factor = 1 - rm00 - rm11 + rm22;
 
-                    result = new MyQuaternion(rm20 + rm02, rm12 + rm21, factor, rm01 - rm10);
+                    result = new MyQuaternion(rm20 + rm02, rm12 + rm21, factor, rm10 - rm01);
                 }
                 else
                 {
                     factor = 1 + rm00 + rm11 + rm22;
 
-                    result = new MyQuaternion(rm12 - rm21, rm20 - rm02, rm01 - rm10, factor);
+                    result = new MyQuaternion(rm21 - rm12, rm02 - rm20, rm10 - rm01, factor);
                 }
             }
 
@@ -258,11 +260,11 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
     }
 
     //devuelve la escala de la matriz
-    public Vector3 LossyScale =>
+    public Vec3 LossyScale =>
         new(
-            new Vector3(M00, M10, M20).magnitude,
-            new Vector3(M01, M11, M21).magnitude,
-            new Vector3(M02, M12, M22).magnitude
+            new Vec3(M00, M10, M20).magnitude,
+            new Vec3(M01, M11, M21).magnitude,
+            new Vec3(M02, M12, M22).magnitude
         );
 
     public bool IsIdentity
@@ -273,11 +275,8 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
             {
                 for (int j = 0; j < 4; j++)
                 {
-                    if (i == j && Mathf.Approximately(this[i, j], 1))
-                    {
-                        return false;
-                    }
-                    else if (this[i, j] != 0)
+                    float expected = i == j ? 1f : 0f;
+                    if (!Mathf.Approximately(this[i, j], expected))
                     {
                         return false;
                     }
@@ -369,11 +368,19 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
             float newM33 = M01 * M12 * M20 - M02 * M11 * M20 + M02 * M10 * M21 - M00 * M12 * M21 - M01 * M10 * M22 +
                            M00 * M11 * M22;
 
+            float det = determinant;
+            if (Mathf.Approximately(det, 0f))
+            {
+                return Zero;
+            }
+
+            float invDet = 1f / det;
+
             return new MyMatrix4x4(
-                new Vector4(newM00, newM01, newM02, newM03),
-                new Vector4(newM10, newM11, newM12, newM13),
-                new Vector4(newM20, newM21, newM22, newM23),
-                new Vector4(newM30, newM31, newM32, newM33)
+                new Vector4(newM00, newM10, newM20, newM30) * invDet,
+                new Vector4(newM01, newM11, newM21, newM31) * invDet,
+                new Vector4(newM02, newM12, newM22, newM32) * invDet,
+                new Vector4(newM03, newM13, newM23, newM33) * invDet
             );
         }
     }
@@ -388,9 +395,9 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         return m.inverse;
     }
 
-    public static MyMatrix4x4 LookAt(Vector3 from, Vector3 to, Vector3 up)
+    public static MyMatrix4x4 LookAt(Vec3 from, Vec3 to, Vec3 up)
     {
-        return TRS(from, MyQuaternion.LookRotation(to - from, up), new Vector3(1f, 1f, 1f));
+        return TRS(from, MyQuaternion.LookRotation(to - from, up), Vec3.One);
     }
 
     public static MyMatrix4x4 Rotate(MyQuaternion q)
@@ -428,7 +435,7 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         return resultMatrix;
     }
 
-    public static MyMatrix4x4 Scale(Vector3 vector)
+    public static MyMatrix4x4 Scale(Vec3 vector)
     {
         return new MyMatrix4x4(
             new Vector4(vector.x, 0, 0, 0),
@@ -438,13 +445,13 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         );
     }
 
-    public static MyMatrix4x4 Translate(Vector3 vector)
+    public static MyMatrix4x4 Translate(Vec3 vector)
     {
         return new MyMatrix4x4(
-            new Vector4(1, 0, 0, vector.x),
-            new Vector4(0, 1, 0, vector.y),
-            new Vector4(0, 0, 1, vector.z),
-            new Vector4(0, 0, 0, 1)
+            new Vector4(1, 0, 0, 0),
+            new Vector4(0, 1, 0, 0),
+            new Vector4(0, 0, 1, 0),
+            new Vector4(vector.x, vector.y, vector.z, 1)
         );
     }
 
@@ -453,14 +460,14 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         return m.transpose;
     }
 
-    public static MyMatrix4x4 TRS(Vector3 pos, MyQuaternion q, Vector3 s)
+    public static MyMatrix4x4 TRS(Vec3 pos, MyQuaternion q, Vec3 s)
     {
         return Translate(pos) * Rotate(q) * Scale(s);
     }
 
     public bool Equals(MyMatrix4x4 other)
     {
-        return other != null && Mathf.Approximately(M00, other.M00) &&
+        return !ReferenceEquals(other, null) && Mathf.Approximately(M00, other.M00) &&
                Mathf.Approximately(M01, other.M01) &&
                Mathf.Approximately(M02, other.M02) &&
                Mathf.Approximately(M03, other.M03) &&
@@ -495,9 +502,9 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         }
     }
 
-    public Vector3 GetPosition()
+    public Vec3 GetPosition()
     {
-        return new Vector3(M03, M13, M23);
+        return new Vec3(M03, M13, M23);
     }
 
     public Vector4 GetRow(int index)
@@ -517,9 +524,9 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         }
     }
 
-    public Vector3 MultiplyPoint(Vector3 point)
+    public Vec3 MultiplyPoint(Vec3 point)
     {
-        Vector3 vector3 = MultiplyPoint3x4(point);
+        Vec3 vector3 = MultiplyPoint3x4(point);
 
         float num = 1f / ((float)((double)this.M30 * (double)point.x + (double)this.M31 * (double)point.y +
                                   (double)this.M32 * (double)point.z) + this.M33);
@@ -530,18 +537,18 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         return vector3;
     }
 
-    public Vector3 MultiplyPoint3x4(Vector3 point)
+    public Vec3 MultiplyPoint3x4(Vec3 point)
     {
-        return new Vector3(
+        return new Vec3(
             (this.M00 * point.x + this.M01 * point.y + this.M02 * point.z) + this.M03,
             (this.M10 * point.x + this.M11 * point.y + this.M12 * point.z) + this.M13,
             (this.M20 * point.x + this.M21 * point.y + this.M22 * point.z) + this.M23
         );
     }
 
-    public Vector3 MultiplyVector(Vector3 vector)
+    public Vec3 MultiplyVector(Vec3 vector)
     {
-        return new Vector3(
+        return new Vec3(
             (this.M00 * vector.x + this.M01 * vector.y + this.M02 * vector.z),
             (this.M10 * vector.x + this.M11 * vector.y + this.M12 * vector.z),
             (this.M20 * vector.x + this.M21 * vector.y + this.M22 * vector.z)
@@ -614,7 +621,7 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         }
     }
 
-    public void SetTRS(Vector3 pos, MyQuaternion q, Vector3 s)
+    public void SetTRS(Vec3 pos, MyQuaternion q, Vec3 s)
     {
         MyMatrix4x4 trsMatrix = TRS(pos, q, s);
 
@@ -632,9 +639,9 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
 
     public bool ValidTRS()
     {
-        return Vector3.Dot(new Vector3(M00, M10, M20), new Vector3(M01, M11, M21)) <= float.Epsilon &&
-               Vector3.Dot(new Vector3(M01, M11, M21), new Vector3(M02, M12, M22)) <= float.Epsilon &&
-               Vector3.Dot(new Vector3(M00, M10, M20), new Vector3(M02, M12, M22)) <= float.Epsilon;
+        return Mathf.Abs(Vec3.Dot(new Vec3(M00, M10, M20), new Vec3(M01, M11, M21))) <= 0.0001f &&
+               Mathf.Abs(Vec3.Dot(new Vec3(M01, M11, M21), new Vec3(M02, M12, M22))) <= 0.0001f &&
+               Mathf.Abs(Vec3.Dot(new Vec3(M00, M10, M20), new Vec3(M02, M12, M22))) <= 0.0001f;
     }
 
     public static MyMatrix4x4 operator *(MyMatrix4x4 a, MyMatrix4x4 b)
@@ -649,7 +656,17 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
 
     public static bool operator ==(MyMatrix4x4 a, MyMatrix4x4 b)
     {
-        return a != null && a.Equals(b);
+        if (ReferenceEquals(a, b))
+        {
+            return true;
+        }
+
+        if (ReferenceEquals(a, null))
+        {
+            return false;
+        }
+
+        return a.Equals(b);
     }
 
     public static bool operator !=(MyMatrix4x4 a, MyMatrix4x4 b)

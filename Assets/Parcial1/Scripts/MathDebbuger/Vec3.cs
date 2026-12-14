@@ -199,7 +199,12 @@ namespace MathDebbuger
             float magnitudeA = from.magnitude;
             float magnitudeB = to.magnitude;
 
-            float cosAngle = dotProduct / (magnitudeA * magnitudeB);
+            if (magnitudeA * magnitudeB < epsilon)
+            {
+                return 0f;
+            }
+
+            float cosAngle = Mathf.Clamp(dotProduct / (magnitudeA * magnitudeB), -1f, 1f);
             float angle = Mathf.Acos(cosAngle);
 
 
@@ -210,13 +215,12 @@ namespace MathDebbuger
 
         public static Vec3 ClampMagnitude(Vec3 vector, float maxLength)
         {
-            float multiplier = vector.magnitude;
-            if (maxLength > vector.magnitude)
+            if (vector.sqrMagnitude > maxLength * maxLength)
             {
-                multiplier = maxLength;
+                return Normalize(vector) * maxLength;
             }
 
-            return new Vec3(vector.normalized.x, vector.normalized.y, vector.normalized.z) * multiplier;
+            return vector;
         }
 
         public static float Magnitude(Vec3 vector)
@@ -342,7 +346,13 @@ namespace MathDebbuger
 
         public static Vec3 Normalize(Vec3 vector)
         {
-            return vector / vector.magnitude;
+            float magnitude = vector.magnitude;
+            if (magnitude < epsilon)
+            {
+                return Zero;
+            }
+
+            return vector / magnitude;
         }
 
     }

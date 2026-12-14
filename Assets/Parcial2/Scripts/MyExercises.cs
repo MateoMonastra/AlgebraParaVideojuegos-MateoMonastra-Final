@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MathDebbuger;
 using MathDebbuger.Debuggers;
 using UnityEngine;
 
@@ -13,10 +14,10 @@ public class MyExercises : MonoBehaviour
 {
     [SerializeField] private QuatExercices exercise;
 
-    private Vector3 _a = new Vector3();
-    private Vector3 _b = new Vector3();
-    private Vector3 _c = new Vector3();
-    private Vector3 _d = new Vector3();
+    private Vec3 _a = new Vec3();
+    private Vec3 _b = new Vec3();
+    private Vec3 _c = new Vec3();
+    private Vec3 _d = new Vec3();
 
     private int _lastUsed;
 
@@ -53,7 +54,7 @@ public class MyExercises : MonoBehaviour
         TurnOfVectors();
         TurnOnVectors(1);
 
-        MyQuaternion rotation = MyQuaternion.AngleAxis(angle, Vector3.up);
+        MyQuaternion rotation = MyQuaternion.AngleAxis(angle, Vec3.Up);
         _a = rotation * _a;
     }
 
@@ -62,7 +63,7 @@ public class MyExercises : MonoBehaviour
         TurnOfVectors();
         TurnOnVectors(3);
 
-        MyQuaternion rotation = MyQuaternion.AngleAxis(angle, Vector3.up);
+        MyQuaternion rotation = MyQuaternion.AngleAxis(angle, Vec3.Up);
         _a = rotation * _a;
         _b = rotation * _b;
         _c = rotation * _c;
@@ -111,10 +112,10 @@ public class MyExercises : MonoBehaviour
 
     private void SetInitValues()
     {
-        _a = Vector3.zero;
-        _b = Vector3.zero;
-        _c = Vector3.zero;
-        _d = Vector3.zero;
+        _a = Vec3.Zero;
+        _b = Vec3.Zero;
+        _c = Vec3.Zero;
+        _d = Vec3.Zero;
 
         _a.x = 10;
         _b.x = 10;

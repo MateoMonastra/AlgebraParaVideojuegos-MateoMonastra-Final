@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using MathDebbuger.BSP;
-using UnityEditor;
 using UnityEngine;
 
 namespace MathDebbuger
@@ -48,7 +47,7 @@ namespace MathDebbuger
             {
                 for (int i = 0; i < amountPoints; i++)
                 {
-                    points[i] = new Point(Vec3.Lerp(finalPos, startPos, spacing * (i)));
+                    points[i] = new Point(Vec3.Lerp(finalPos, startPos, spacing * (i + 1)));
                 }
             }
         }

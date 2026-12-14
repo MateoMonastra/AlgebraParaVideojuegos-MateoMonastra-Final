@@ -1,6 +1,6 @@
 using System;
+using MathDebbuger;
 using UnityEngine;
-using Vector3 = UnityEngine.Vector3;
 
 public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
 {
@@ -9,7 +9,6 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
     public float z;
     public float w;
 
-    private static MyQuaternion _identityQuaternion = new MyQuaternion(0.0f, 0.0f, 0.0f, 1f);
     public const float Epsilon = 1E-06f;
 
     public float this[int index]
@@ -61,7 +60,7 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
     }
 
      // Returns or sets the euler angle representation of the rotation.
-        public Vector3 EulerAngles
+        public Vec3 EulerAngles
         {
             get
             {
@@ -75,13 +74,13 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
                 if (testXAngle > errorValue * unitToUse)
                 {
                     // Set values to not have gimbal lock. (X with value and Z = 0)
-                    return NormalizeAngles(new Vector3(Mathf.PI / 2, 2f * Mathf.Atan2(this.y, this.x), 0));
+                    return NormalizeAngles(new Vec3(Mathf.PI / 2, 2f * Mathf.Atan2(this.y, this.x), 0) * Mathf.Rad2Deg);
                 } 
                 // if there is a singularity at the south pole
                 if (testXAngle < -errorValue * unitToUse)
                 {
                     // Set values to not have gimbal lock. (X with value and Z = 0)
-                    return NormalizeAngles(new Vector3(-Mathf.PI / 2, -2f * Mathf.Atan2(this.y, this.x), 0));
+                    return NormalizeAngles(new Vec3(-Mathf.PI / 2, -2f * Mathf.Atan2(this.y, this.x), 0) * Mathf.Rad2Deg);
                 }
                 
                 // No singularities. Then, we apply the inverse of the euler angle to quaternion conversion.
@@ -91,11 +90,11 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
                 MyQuaternion qToCalc = new MyQuaternion(this.w, this.z, this.x, this.y);
 
                 return NormalizeAngles(
-                    new Vector3(
-                            Mathf.Atan2(2f * (qToCalc.x * qToCalc.w + qToCalc.y * qToCalc.z), 1 - 2f * (qToCalc.z * qToCalc.z + qToCalc.w * qToCalc.w)),
+                    new Vec3(
                             Mathf.Asin(2f * (qToCalc.x * qToCalc.z - qToCalc.w * qToCalc.y)),
+                            Mathf.Atan2(2f * (qToCalc.x * qToCalc.w + qToCalc.y * qToCalc.z), 1 - 2f * (qToCalc.z * qToCalc.z + qToCalc.w * qToCalc.w)),
                             Mathf.Atan2(2f * (qToCalc.x * qToCalc.y + qToCalc.z * qToCalc.w), 1 - 2f * (qToCalc.y * qToCalc.y + qToCalc.z * qToCalc.z))
-                        )
+                        ) * Mathf.Rad2Deg
                 );
             }
             set
@@ -129,9 +128,9 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
         this.w = newW;
     }
     
-    private Vector3 NormalizeAngles(Vector3 someEulerAngles)
+    private Vec3 NormalizeAngles(Vec3 someEulerAngles)
     {
-        return new Vector3(NormalizeAngle(someEulerAngles.x), NormalizeAngle(someEulerAngles.y),
+        return new Vec3(NormalizeAngle(someEulerAngles.x), NormalizeAngle(someEulerAngles.y),
             NormalizeAngle(someEulerAngles.z));
     }
 
@@ -153,7 +152,7 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
 
     public static MyQuaternion Identity
     {
-        get => _identityQuaternion;
+        get => new MyQuaternion(0.0f, 0.0f, 0.0f, 1f);
     }
 
     public MyQuaternion Normalized
@@ -162,13 +161,27 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
     }
 
     //me devuelve una rotacion que rota desde fromDirection a toDirection
-    public static MyQuaternion FromToRotation(Vector3 fromDirection, Vector3 toDirection)
+    public static MyQuaternion FromToRotation(Vec3 fromDirection, Vec3 toDirection)
     {
         //Con producto cruz obtengo un vector perpendicular a los que tengo (axis)
-        Vector3 axis = Vector3.Cross(fromDirection, toDirection);
+        Vec3 axis = Vec3.Cross(fromDirection, toDirection);
 
         //Calculamos el angulo entre los dos vectores
-        float angle = Vector3.Angle(fromDirection, toDirection);
+        float angle = Vec3.Angle(fromDirection, toDirection);
+
+        if (axis.sqrMagnitude < Epsilon)
+        {
+            if (angle < 90f)
+            {
+                return Identity;
+            }
+
+            axis = Vec3.Cross(fromDirection, Vec3.Right);
+            if (axis.sqrMagnitude < Epsilon)
+            {
+                axis = Vec3.Cross(fromDirection, Vec3.Up);
+            }
+        }
 
         //Va a girar en el eje pasado la cantidad de ángulos pasados
         return AngleAxis(angle, axis);
@@ -192,6 +205,12 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
         {
             //Cambia el signo de la interpolacion para ir hacia el otro lado
             cosOmega = -cosOmega;
+            normB = normB * -1f;
+        }
+
+        if (cosOmega > 1f - Epsilon)
+        {
+            return LerpUnclamped(normA, normB, t);
         }
 
         float coeff1, coeff2;
@@ -200,7 +219,7 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
 
         //Coeficientes de incidencia, mantiene el quaternion unitario
         coeff1 = Mathf.Sin((1 - t) * omega) / Mathf.Sin(omega);
-        coeff2 = (cosOmega < 0.0f ? -1 : 1) * (Mathf.Sin(t * omega) / Mathf.Sin(omega));
+        coeff2 = Mathf.Sin(t * omega) / Mathf.Sin(omega);
 
         //Genera un nuevo vector multiplicando los componentes de ambos quat segun su coeficiente de incidencia
         return new MyQuaternion(
@@ -241,9 +260,9 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
     }
 
     //Me devuelve un quaternion de rotacion que me va a modificar la rotacion en un angulo determinado alrededor de un eje especifico
-    public static MyQuaternion AngleAxis(float angle, Vector3 axis)
+    public static MyQuaternion AngleAxis(float angle, Vec3 axis)
     {
-        Vector3 normalizedAxis = axis.normalized;
+        Vec3 normalizedAxis = Vec3.Normalize(axis);
         
         normalizedAxis *= Mathf.Sin(angle * Mathf.Deg2Rad * 0.5f);
 
@@ -251,51 +270,51 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
     }
 
     //Representa una rotacion basada en una dirección foward y un up
-    public static MyQuaternion LookRotation(Vector3 forward, Vector3 upwards)
+    public static MyQuaternion LookRotation(Vec3 forward, Vec3 upwards)
     {
         //Setea los ejes que compondran la rotación del quaternion
-        Vector3 forwardToUse = forward.normalized; 
-        Vector3 rightToUse = Vector3.Cross(upwards, forward).normalized; //Obtenemos el eje faltante con producto cruz
-        Vector3 upToUse = upwards.normalized; //Se normaliza para evitar ejes defasados 
+        Vec3 forwardToUse = Vec3.Normalize(forward); 
+        Vec3 rightToUse = Vec3.Normalize(Vec3.Cross(upwards, forwardToUse)); //Obtenemos el eje faltante con producto cruz
+        Vec3 upToUse = Vec3.Cross(forwardToUse, rightToUse); //Se recalcula para que quede perpendicular a los otros dos
 
         //Se crea la matriz de rotacion usando los valores de los ejes que obtuvimos
-        //Cada fila es uno de los axis en orden x, y, z
+        //Cada columna es uno de los axis en orden x, y, z
         float m00 = rightToUse.x;
-        float m01 = rightToUse.y;
-        float m02 = rightToUse.z;
+        float m10 = rightToUse.y;
+        float m20 = rightToUse.z;
 
-        float m10 = upToUse.x;
+        float m01 = upToUse.x;
         float m11 = upToUse.y;
-        float m12 = upToUse.z;
+        float m21 = upToUse.z;
 
-        float m20 = forwardToUse.x;
-        float m21 = forwardToUse.y;
+        float m02 = forwardToUse.x;
+        float m12 = forwardToUse.y;
         float m22 = forwardToUse.z;
 
         //realizamos 
         Vector4 column0 = new Vector4(m00,m10,m20,0);
         Vector4 column1= new Vector4(m01,m11,m21,0);
         Vector4 column2= new Vector4(m02,m12,m22,0);
-        Vector4 column3= Vector4.zero;
+        Vector4 column3= new Vector4(0, 0, 0, 1);
 
         MyMatrix4x4 result = new MyMatrix4x4(column0, column1, column2, column3);
 
         return result.Rotation;
     }
-    public static MyQuaternion LookRotation(Vector3 forward)
+    public static MyQuaternion LookRotation(Vec3 forward)
     {
-        Vector3 upwards = Vector3.up; //Toma el del mundo
+        Vec3 upwards = Vec3.Up; //Toma el del mundo
 
-        forward.Normalize();
+        forward = Vec3.Normalize(forward);
 
-        Vector3 newRight = Vector3.Cross(upwards, forward).normalized; //Calculo el right de acuerdo al forward
+        Vec3 newRight = Vec3.Normalize(Vec3.Cross(upwards, forward)); //Calculo el right de acuerdo al forward
 
-        Vector3 newUp = Vector3.Cross(forward, newRight); //Calcula el up entre los dos ejes, para evitar posibles errores de escala
+        Vec3 newUp = Vec3.Cross(forward, newRight); //Calcula el up entre los dos ejes, para evitar posibles errores de escala
 
         return LookRotation(forward, newUp);
     }
 
-    public void SetLookRotation(Vector3 view, Vector3 up)
+    public void SetLookRotation(Vec3 view, Vec3 up)
     {
         this.x = LookRotation(view, up).x;
         this.y = LookRotation(view, up).y;
@@ -303,9 +322,9 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
         this.w = LookRotation(view, up).w;
     }
 
-    public void SetLookRotation(Vector3 view)
+    public void SetLookRotation(Vec3 view)
     {
-        Vector3 up = Vector3.up;
+        Vec3 up = Vec3.Up;
         SetLookRotation(view, up);
     }
 
@@ -346,18 +365,18 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
         cos = Mathf.Cos(Mathf.Deg2Rad * z * 0.5f);
         qZ = new MyQuaternion(0, 0, sin, cos);
 
-        toReturn = (qX * qY) * qZ;
+        toReturn = (qY * qX) * qZ;
 
         return toReturn;
 
     }
 
-    public static MyQuaternion Euler(Vector3 euler)
+    public static MyQuaternion Euler(Vec3 euler)
     {
         return Euler(euler.x, euler.y, euler.z);
     }
 
-    public void SetFromToRotation(Vector3 fromDirection, Vector3 toDirection)
+    public void SetFromToRotation(Vec3 fromDirection, Vec3 toDirection)
     {
         MyQuaternion newQuaternion = FromToRotation(fromDirection, toDirection).Normalized;
 
@@ -415,13 +434,13 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
             a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z);
     }
 
-    public static Vector3 operator *(MyQuaternion rotation, Vector3 point)
+    public static Vec3 operator *(MyQuaternion rotation, Vec3 point)
     {
         MyQuaternion pureVectorQuaternion = new MyQuaternion(point.x, point.y, point.z, 0);
         //con el conjugado retraer el movimiento indeseado
         MyQuaternion appliedPureQuaternion = rotation * pureVectorQuaternion * Conjugated(rotation);
 
-        return new Vector3(appliedPureQuaternion.x, appliedPureQuaternion.y, appliedPureQuaternion.z);
+        return new Vec3(appliedPureQuaternion.x, appliedPureQuaternion.y, appliedPureQuaternion.z);
     }
 
     public static MyQuaternion operator *(MyQuaternion q, float value)
@@ -473,7 +492,7 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
     }
     public override int GetHashCode()
     {
-        throw new NotImplementedException();
+        return x.GetHashCode() ^ (y.GetHashCode() << 2) ^ (z.GetHashCode() >> 2) ^ (w.GetHashCode() >> 1);
     }
 }
 
