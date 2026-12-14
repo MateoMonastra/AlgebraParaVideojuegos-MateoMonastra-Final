@@ -104,6 +104,7 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
                 case 14: return M23;
                 case 15: return M33;
                 default:
+
                     throw new IndexOutOfRangeException("Invalid matrix index!");
             }
         }
@@ -187,7 +188,6 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         }
     }
 
-    //devuelve la matriz en posicion 0, rotacion 0 y escala 1
     public static MyMatrix4x4 Identity
     {
         get
@@ -201,12 +201,15 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         }
     }
 
+    //Me devuelve la rotacion que tiene la matriz como quaternion
     public MyQuaternion Rotation
     {
         get
         {
+            //Primero saco la escala de cada eje
             Vec3 scales = LossyScale;
             
+            //Divido cada columna por su escala, asi me queda la rotacion pura sin escala
             float rm00 = M00 / scales.x;
             float rm10 = M10 / scales.x;
             float rm20 = M20 / scales.x;
@@ -226,12 +229,14 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
             {
                 if (rm00 > rm11)
                 {
+                    //El mas grande es x, despejo x primero
                     factor = 1 + rm00 - rm11 - rm22;
 
                     result = new MyQuaternion(factor, rm10 + rm01, rm20 + rm02, rm21 - rm12);
                 }
                 else
                 {
+                    //El mas grande es y, despejo y primero
                     factor = 1 - rm00 + rm11 - rm22;
 
                     result = new MyQuaternion(rm01 + rm10, factor, rm12 + rm21, rm02 - rm20);
@@ -241,25 +246,27 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
             {
                 if (rm00 < -rm11)
                 {
+                    //El mas grande es z, despejo z primero
                     factor = 1 - rm00 - rm11 + rm22;
 
                     result = new MyQuaternion(rm20 + rm02, rm12 + rm21, factor, rm10 - rm01);
                 }
                 else
                 {
+                    //El mas grande es w , despejo w primero
                     factor = 1 + rm00 + rm11 + rm22;
 
                     result = new MyQuaternion(rm21 - rm12, rm02 - rm20, rm10 - rm01, factor);
                 }
             }
 
+            //Al final escalo el resultado para que el quaternion quede de largo 1
             result *= 0.5f / Mathf.Sqrt(factor);
 
             return result;
         }
     }
 
-    //devuelve la escala de la matriz
     public Vec3 LossyScale =>
         new(
             new Vec3(M00, M10, M20).magnitude,
@@ -276,6 +283,7 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
                 for (int j = 0; j < 4; j++)
                 {
                     float expected = i == j ? 1f : 0f;
+
                     if (!Mathf.Approximately(this[i, j], expected))
                     {
                         return false;
@@ -313,7 +321,6 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
             new Vector4(M03, M13, M23, M33)
         );
 
-    //Devuelve la inversa de la matriz ingresada
     public MyMatrix4x4 inverse
     {
         //Cada elemento de la nueva matriz se calcula utilizando las fórmulas correspondientes de los cofactores de la matriz original
@@ -368,14 +375,18 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
             float newM33 = M01 * M12 * M20 - M02 * M11 * M20 + M02 * M10 * M21 - M00 * M12 * M21 - M01 * M10 * M22 +
                            M00 * M11 * M22;
 
+            //La inversa es la adjunta dividida por el determinante
+            //Si el determinante es 0 la matriz aplasta el espacio y no tiene inversa, devuelvo todo en cero
             float det = determinant;
             if (Mathf.Approximately(det, 0f))
             {
                 return Zero;
             }
 
+            //Calculo 1 / det una sola vez y despues multiplico, es mas barato que dividir 16 veces
             float invDet = 1f / det;
 
+            //Cada cofactor va en su fila y columna (newMfc) y lo divido por el determinante
             return new MyMatrix4x4(
                 new Vector4(newM00, newM10, newM20, newM30) * invDet,
                 new Vector4(newM01, newM11, newM21, newM31) * invDet,
@@ -395,16 +406,18 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         return m.inverse;
     }
 
+    //Matriz de un objeto parado en from mirando hacia to
     public static MyMatrix4x4 LookAt(Vec3 from, Vec3 to, Vec3 up)
     {
         return TRS(from, MyQuaternion.LookRotation(to - from, up), Vec3.One);
     }
 
+    //Paso un quaternion a matriz de rotacion
     public static MyMatrix4x4 Rotate(MyQuaternion q)
     {
-        float x = q.x * 2.0F;
-        float y = q.y * 2.0F;
-        float z = q.z * 2.0F;
+        float x = q.x * 2.0f;
+        float y = q.y * 2.0f;
+        float z = q.z * 2.0f;
         float xx = q.x * x;
         float yy = q.y * y;
         float zz = q.z * z;
@@ -416,18 +429,26 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         float wz = q.w * z;
 
         MyMatrix4x4 resultMatrix = new MyMatrix4x4();
+
+        //Primera columna: hacia donde queda apuntando el eje x despues de rotar
         resultMatrix.M00 = 1.0f - (yy + zz);
         resultMatrix.M10 = xy + wz;
         resultMatrix.M20 = xz - wy;
         resultMatrix.M30 = 0.0F;
+
+        //Segunda columna: hacia donde queda el eje y
         resultMatrix.M01 = xy - wz;
         resultMatrix.M11 = 1.0f - (xx + zz);
         resultMatrix.M21 = yz + wx;
         resultMatrix.M31 = 0.0F;
+
+        //Tercera columna: hacia donde queda el eje z
         resultMatrix.M02 = xz + wy;
         resultMatrix.M12 = yz - wx;
         resultMatrix.M22 = 1.0f - (xx + yy);
         resultMatrix.M32 = 0.0F;
+
+        //Ultima columna: sin posicion, y el 1 de abajo a la derecha
         resultMatrix.M03 = 0.0F;
         resultMatrix.M13 = 0.0F;
         resultMatrix.M23 = 0.0F;
@@ -435,6 +456,7 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         return resultMatrix;
     }
 
+    //Matriz que escala: pongo la escala de cada eje en la diagonal
     public static MyMatrix4x4 Scale(Vec3 vector)
     {
         return new MyMatrix4x4(
@@ -445,6 +467,7 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         );
     }
 
+    //Matriz que mueve: identidad con la posicion en la ultima columna (M03, M13, M23)
     public static MyMatrix4x4 Translate(Vec3 vector)
     {
         return new MyMatrix4x4(
@@ -524,12 +547,17 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         }
     }
 
+    //Transforma un punto y despues divide por w, se usa con matrices de proyeccion 
     public Vec3 MultiplyPoint(Vec3 point)
     {
+        //Primero lo transformo normal
         Vec3 vector3 = MultiplyPoint3x4(point);
 
+        //Calculo w con la ultima fila
         float num = 1f / ((float)((double)this.M30 * (double)point.x + (double)this.M31 * (double)point.y +
                                   (double)this.M32 * (double)point.z) + this.M33);
+
+        //Divido cada componente por w
         vector3.x *= num;
         vector3.y *= num;
         vector3.z *= num;
@@ -537,6 +565,7 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         return vector3;
     }
 
+    //Transforma un punto aplicandole rotacion, escala y posicion
     public Vec3 MultiplyPoint3x4(Vec3 point)
     {
         return new Vec3(
@@ -644,6 +673,7 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
                Mathf.Abs(Vec3.Dot(new Vec3(M00, M10, M20), new Vec3(M02, M12, M22))) <= 0.0001f;
     }
 
+    //Multiplico dos matrices: combina las dos transformaciones, primero se aplica b y despues a
     public static MyMatrix4x4 operator *(MyMatrix4x4 a, MyMatrix4x4 b)
     {
         return new MyMatrix4x4(
@@ -674,6 +704,7 @@ public class MyMatrix4x4 : IEquatable<MyMatrix4x4>, IFormattable
         return !(a == b);
     }
 
+    //Matriz por vector: cada componente es una fila de la matriz por el vector 
     public static Vector4 operator *(MyMatrix4x4 a, Vector4 vector)
     {
         return new Vector4(

@@ -74,6 +74,7 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
                 if (testXAngle > errorValue * unitToUse)
                 {
                     // Set values to not have gimbal lock. (X with value and Z = 0)
+                    //Atan2 y Asin me dan radianes, por eso multiplico por Rad2Deg para devolver grados
                     return NormalizeAngles(new Vec3(Mathf.PI / 2, 2f * Mathf.Atan2(this.y, this.x), 0) * Mathf.Rad2Deg);
                 } 
                 // if there is a singularity at the south pole
@@ -90,6 +91,8 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
                 MyQuaternion qToCalc = new MyQuaternion(this.w, this.z, this.x, this.y);
 
                 return NormalizeAngles(
+
+                    //El orden es x, y, z: el Asin es la x y el primer Atan2 es la y
                     new Vec3(
                             Mathf.Asin(2f * (qToCalc.x * qToCalc.z - qToCalc.w * qToCalc.y)),
                             Mathf.Atan2(2f * (qToCalc.x * qToCalc.w + qToCalc.y * qToCalc.z), 1 - 2f * (qToCalc.z * qToCalc.z + qToCalc.w * qToCalc.w)),
@@ -169,13 +172,17 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
         //Calculamos el angulo entre los dos vectores
         float angle = Vec3.Angle(fromDirection, toDirection);
 
+        //Si el producto cruz da casi cero, los vectores son paralelos y no hay un eje definido
         if (axis.sqrMagnitude < Epsilon)
         {
+            //Si apuntan para el mismo lado no hay que rotar nada
             if (angle < 90f)
             {
                 return Identity;
             }
 
+            //Si apuntan para lados opuestos giro 180 alrededor de cualquier eje perpendicular
+            //Pruebo con el right, y si justo es paralelo uso el up
             axis = Vec3.Cross(fromDirection, Vec3.Right);
             if (axis.sqrMagnitude < Epsilon)
             {
@@ -205,9 +212,12 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
         {
             //Cambia el signo de la interpolacion para ir hacia el otro lado
             cosOmega = -cosOmega;
+
+            //Doy vuelta b (-b es la misma rotacion) asi interpolo por el camino corto
             normB = normB * -1f;
         }
 
+        //Si son casi iguales el seno de omega da casi cero y dividiria por cero, entonces uso Lerp que ahi da lo mismo
         if (cosOmega > 1f - Epsilon)
         {
             return LerpUnclamped(normA, normB, t);
@@ -239,16 +249,16 @@ public class MyQuaternion : IEquatable<MyQuaternion>, IFormattable
     {
         MyQuaternion result = Identity;
 
-        float timeLeft = 1 - t; //Primero se averigua el tiempo restante (para que la rotación llegue de “a” a “b”).
+        float timeLeft = 1 - t;
 
-        if (Dot(a, b) >= 0) //Averigua el camino mas corto, dependiendo de eso se hace una suma o una resta para la fórmula de interpolación lineal 
+        if (Dot(a, b) >= 0) 
         {
             result.x = (timeLeft * a.x) + (t * b.x);
             result.y = (timeLeft * a.y) + (t * b.y);
             result.z = (timeLeft * a.z) + (t * b.z);
             result.w = (timeLeft * a.w) + (t * b.w);
         }
-        else // Para la otra direccion
+        else 
         {
             result.x = (timeLeft * a.x) - (t * b.x);
             result.y = (timeLeft * a.y) - (t * b.y);
