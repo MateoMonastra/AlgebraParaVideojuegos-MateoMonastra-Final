@@ -7,7 +7,7 @@ namespace MathDebbuger.BSP
     /// Decide qué habitaciones se ven desde el frustum del jugador.
     /// 1. Al empezar arma las conexiones: cada puerta une dos habitaciones.
     /// 2. Cada frame arma el árbol de visibilidad: la raíz es la habitación del jugador y se baja
-    ///    a una habitación vecina solo si algún rayo del frustum pasa por la puerta que las une.
+    ///    a una habitación vecina solo si alguna línea del frustum pasa por la puerta que las une.
     /// 3. Muestra las habitaciones que quedaron en el árbol y oculta el resto.
     /// </summary>
     public class RoomManager : MonoBehaviour
@@ -15,18 +15,14 @@ namespace MathDebbuger.BSP
         [SerializeField] private List<Room> rooms = new List<Room>();
         [SerializeField] private FrustumController frustum;
 
-        [Header("Rayos del frustum")]
-        [SerializeField, Min(2)] private int raysHorizontal = 20;
-        [SerializeField, Min(2)] private int raysVertical = 5;
-
         [Header("Debug")]
         [SerializeField, TextArea(3, 10)] private string visibilityTreeText;
 
         private Room currentRoom;
         private RoomNode visibilityTree;
 
-        // Tramos de los rayos, de a pares (inicio, fin), para dibujarlos con Gizmos.
-        private readonly List<Vec3> raySegments = new List<Vec3>();
+        // Tramos de las líneas que recorre el BSP, de a pares (inicio, fin), para dibujarlos con Gizmos.
+        private readonly List<Vec3> lineSegments = new List<Vec3>();
 
         private void Start()
         {
@@ -45,10 +41,10 @@ namespace MathDebbuger.BSP
             }
         }
 
-        // LateUpdate: el frustum ya actualizó sus vértices en su Update.
+        // LateUpdate: el frustum ya actualizó sus líneas en su Update.
         private void LateUpdate()
         {
-            Vec3 eye = frustum.Origin;
+            Vec3 eye = new Vec3(frustum.transform.position);
 
             // Parado en el marco de una puerta el jugador no está en ninguna habitación: se queda la última.
             Room room = FindRoomContaining(eye);
@@ -57,7 +53,7 @@ namespace MathDebbuger.BSP
                 currentRoom = room;
             }
 
-            raySegments.Clear();
+            lineSegments.Clear();
 
             if (currentRoom == null)
             {
@@ -73,13 +69,13 @@ namespace MathDebbuger.BSP
 
             visibilityTree = new RoomNode(currentRoom, null, null);
 
-            for (int i = 0; i < raysHorizontal; i++)
+            // Cada línea del frustum va del plano cercano al lejano en línea recta desde el ojo,
+            // así que se recorre desde el ojo hasta su punto final.
+            foreach (List<Line> lines in frustum.Lines)
             {
-                for (int j = 0; j < raysVertical; j++)
+                foreach (Line line in lines)
                 {
-                    float u = (float)i / (raysHorizontal - 1);
-                    float v = (float)j / (raysVertical - 1);
-                    TraceRay(eye, frustum.GetFarPoint(u, v), visibilityTree);
+                    TraceLine(eye, line.finalPos, visibilityTree);
                 }
             }
 
@@ -92,16 +88,16 @@ namespace MathDebbuger.BSP
         }
 
         /// <summary>
-        /// Sigue un rayo desde el ojo hasta el plano lejano del frustum. Cada vez que sale de una
+        /// Sigue una línea desde el ojo hasta el plano lejano del frustum. Cada vez que sale de una
         /// habitación por una puerta, baja al hijo del árbol que corresponde a esa puerta y sigue.
         /// Si sale por una pared, se corta.
         /// </summary>
-        private void TraceRay(Vec3 origin, Vec3 end, RoomNode node)
+        private void TraceLine(Vec3 origin, Vec3 end, RoomNode node)
         {
             Vec3 direction = Vec3.Normalize(end - origin);
             float remaining = Vec3.Distance(origin, end);
 
-            // Un rayo no puede pasar por más habitaciones de las que hay.
+            // Una línea no puede pasar por más habitaciones de las que hay.
             for (int depth = 0; depth < rooms.Count; depth++)
             {
                 float exitDistance = node.Room.GetExitDistance(origin, direction);
@@ -142,8 +138,8 @@ namespace MathDebbuger.BSP
 
         private void AddSegment(Vec3 start, Vec3 end)
         {
-            raySegments.Add(start);
-            raySegments.Add(end);
+            lineSegments.Add(start);
+            lineSegments.Add(end);
         }
 
         private void OnDrawGizmos()
@@ -154,9 +150,9 @@ namespace MathDebbuger.BSP
             }
 
             Gizmos.color = Color.yellow;
-            for (int i = 0; i < raySegments.Count; i += 2)
+            for (int i = 0; i < lineSegments.Count; i += 2)
             {
-                Gizmos.DrawLine(raySegments[i], raySegments[i + 1]);
+                Gizmos.DrawLine(lineSegments[i], lineSegments[i + 1]);
             }
 
             if (visibilityTree != null)

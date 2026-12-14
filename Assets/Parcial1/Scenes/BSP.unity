@@ -4525,8 +4525,6 @@ MonoBehaviour:
   - {fileID: 1341439834}
   - {fileID: 748145334}
   frustum: {fileID: 2140443971}
-  raysHorizontal: 20
-  raysVertical: 5
   visibilityTreeText: 
 --- !u!4 &2029449764
 Transform:
@@ -4867,6 +4865,10 @@ MonoBehaviour:
   nearClippingPlane: 1
   renderingDistance: 10
   verticalfieldOfViewAngle: 0
+  linesAmountH: 8
+  linesAmountV: 3
+  amountPoints: 14
+  pointSpacing: 0.07
   vertices: []
 --- !u!136 &2140443972
 CapsuleCollider:

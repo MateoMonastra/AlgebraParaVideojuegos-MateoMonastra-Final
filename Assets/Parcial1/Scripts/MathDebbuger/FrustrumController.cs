@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using Unity.VisualScripting;
 using UnityEngine;
+using UnityEngine.Serialization;
 using Vector3 = UnityEngine.Vector3;
 
 namespace MathDebbuger
@@ -13,6 +15,14 @@ namespace MathDebbuger
         [SerializeField] float nearClippingPlane;
         [SerializeField] float renderingDistance;
         public float verticalfieldOfViewAngle;
+
+        [FormerlySerializedAs("linesAmount")] [Header("LINES: ")] [SerializeField]
+        private int linesAmountH;
+
+        [SerializeField] private int linesAmountV;
+        [SerializeField] private int amountPoints;
+        [SerializeField] private float pointSpacing;
+        public List<List<Line>> Lines = new List<List<Line>>();
 
         float aspectRatio;
 
@@ -35,23 +45,10 @@ namespace MathDebbuger
 
         public List<Vec3> vertices = new List<Vec3>();
 
-        /// <summary>Punta del frustum (desde donde mira el jugador).</summary>
-        public Vec3 Origin => new Vec3(transform.position);
-
-        /// <summary>
-        /// Punto del plano lejano. u va de izquierda (0) a derecha (1) y v de abajo (0) a arriba (1).
-        /// Lo usa el BSP para tirar rayos dentro del frustum.
-        /// </summary>
-        public Vec3 GetFarPoint(float u, float v)
-        {
-            Vec3 bottom = Vec3.Lerp(farLowerLeftVertex, farLowerRightVertex, u);
-            Vec3 top = Vec3.Lerp(farUpperLeftVertex, farUpperRightVertex, u);
-            return Vec3.Lerp(bottom, top, v);
-        }
-
         void Start()
         {
             SetVertices();
+            SetLines();
         }
 
         void Update()
@@ -92,6 +89,8 @@ namespace MathDebbuger
             farUpperRightVertex = farLimit + fixedFarCenterX + fixedFarCenterY;
             farLowerLeftVertex = farLimit - fixedFarCenterX - fixedFarCenterY;
             farLowerRightVertex = farLimit + fixedFarCenterX - fixedFarCenterY;
+
+            SetLines();
         }
 
         private void OnDrawGizmos()
@@ -113,6 +112,14 @@ namespace MathDebbuger
                     Gizmos.DrawCube(point, new Vector3(0.1f, 0.1f, 0.1f));
                     Gizmos.color = new Color(1, 0, 0, 1f);
                     Gizmos.DrawLine(point, point + GetFaceNormal(faceIndex));
+                }
+
+                foreach (var lines in Lines)
+                {
+                    foreach (var line in lines)
+                    {
+                        line.Draw();
+                    }
                 }
             }
         }
@@ -208,6 +215,68 @@ namespace MathDebbuger
             Vector3 normalizedNormal = normal / magnitude;
 
             return normalizedNormal;
+        }
+
+        private void SetLines()
+        {
+            List<List<Line>> ListofListAux = new List<List<Line>>();
+            List<Line> listAux = new List<Line>();
+
+            for (int i = 1; i < linesAmountV + 1; i++)
+            {
+                Vec3 nearLeftPoint;
+                Vec3 farLeftPoint;
+                Vec3 nearRightPoint;
+                Vec3 farRightPoint;
+
+                if (linesAmountV == 1)
+                {
+                    nearLeftPoint = Vec3.Lerp(nearUpperLeftVertex, nearLowerLeftVertex,
+                        0.5f / linesAmountV * (float)i);
+                    farLeftPoint = Vec3.Lerp(farUpperLeftVertex, farLowerLeftVertex,
+                        0.5f / linesAmountV * (float)i);
+
+                    nearRightPoint = Vec3.Lerp(nearUpperRightVertex, nearLowerRightVertex,
+                        0.5f / linesAmountV * (float)i);
+                    farRightPoint = Vec3.Lerp(farUpperRightVertex, farLowerRightVertex,
+                        0.5f / linesAmountV * (float)i);
+                }
+                else
+                {
+                    nearLeftPoint = Vec3.Lerp(nearUpperLeftVertex, nearLowerLeftVertex,
+                        1.0f / linesAmountV * (float)i);
+                    farLeftPoint = Vec3.Lerp(farUpperLeftVertex, farLowerLeftVertex,
+                        1.0f / linesAmountV * (float)i);
+
+                    nearRightPoint = Vec3.Lerp(nearUpperRightVertex, nearLowerRightVertex,
+                        1.0f / linesAmountV * (float)i);
+                    farRightPoint = Vec3.Lerp(farUpperRightVertex, farLowerRightVertex,
+                        1.0f / linesAmountV * (float)i);
+                }
+
+                for (var j = 0; j < linesAmountH; j++)
+                {
+                    float t;
+                    if (linesAmountH == 1)
+                    {
+                        t = (0.5f / linesAmountH) * ((float)j + 1.0f);
+                    }
+                    else
+                    {
+                        t = (1.0f / linesAmountH) * ((float)j + 1.0f);
+                    }
+
+                    var newNear = (Vec3.Lerp(nearLeftPoint, nearRightPoint, t));
+                    var newFar = (Vec3.Lerp(farLeftPoint, farRightPoint, t));
+
+                    var newLine = new Line(newNear, newFar, amountPoints, pointSpacing);
+                    listAux.Add(newLine);
+                }
+
+                ListofListAux.Add(listAux);
+            }
+
+            Lines = ListofListAux;
         }
     }
 }
