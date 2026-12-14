@@ -4,8 +4,6 @@ namespace MathDebbuger.BSP
 {
     public class Door : MonoBehaviour
     {
-        private const float DepthTolerance = 0.25f;
-
         [SerializeField] private Room[] rooms = new Room[2];
 
         private Vec3 center;
@@ -14,7 +12,6 @@ namespace MathDebbuger.BSP
         private Vec3 forward;
         private float halfWidth;
         private float halfHeight;
-        private float halfDepth;
 
         public Room[] Rooms => rooms;
 
@@ -28,16 +25,24 @@ namespace MathDebbuger.BSP
             Vec3 size = new Vec3(transform.lossyScale);
             halfWidth = size.x / 2f;
             halfHeight = size.y / 2f;
-            halfDepth = size.z / 2f;
         }
 
-        public bool Contains(Vec3 point)
+        public bool IsCrossedBy(Vec3 from, Vec3 to)
         {
-            Vec3 offset = point - center;
+            float fromSide = Vec3.Dot(from - center, forward);
+            float toSide = Vec3.Dot(to - center, forward);
 
+            if (fromSide * toSide > 0f || fromSide == toSide)
+            {
+                return false;
+            }
+
+            float t = fromSide / (fromSide - toSide);
+            Vec3 hit = Vec3.Lerp(from, to, t);
+
+            Vec3 offset = hit - center;
             return Mathf.Abs(Vec3.Dot(offset, right)) <= halfWidth &&
-                   Mathf.Abs(Vec3.Dot(offset, up)) <= halfHeight &&
-                   Mathf.Abs(Vec3.Dot(offset, forward)) <= halfDepth + DepthTolerance;
+                   Mathf.Abs(Vec3.Dot(offset, up)) <= halfHeight;
         }
 
         public Room GetOtherRoom(Room room)

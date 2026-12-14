@@ -50,39 +50,30 @@ namespace MathDebbuger.BSP
             return true;
         }
 
-        public float GetExitDistance(Vec3 origin, Vec3 direction)
-        {
-            float closest = float.PositiveInfinity;
-
-            foreach (Wall wall in walls)
-            {
-                float approach = Vec3.Dot(wall.Plane.Normal, direction);
-                if (approach >= 0f)
-                {
-                    continue;
-                }
-
-                float distance = wall.Plane.GetDistanceToPoint(origin) / -approach;
-                if (distance < closest)
-                {
-                    closest = distance;
-                }
-            }
-
-            return Mathf.Max(closest, 0f);
-        }
-
-        public Door FindDoorAt(Vec3 point)
+        public Door FindDoorCrossed(Vec3 from, Vec3 to)
         {
             foreach (Door door in doors)
             {
-                if (door.Contains(point))
+                if (door.IsCrossedBy(from, to))
                 {
                     return door;
                 }
             }
 
             return null;
+        }
+
+        public bool IsInNeighbor(Vec3 point)
+        {
+            foreach (Door door in doors)
+            {
+                if (door.GetOtherRoom(this).Contains(point))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public void SetVisible(bool visible)

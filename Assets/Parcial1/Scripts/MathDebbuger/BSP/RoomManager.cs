@@ -63,7 +63,8 @@ namespace MathDebbuger.BSP
             {
                 foreach (Line line in lines)
                 {
-                    TraceLine(eye, line.finalPos, visibilityTree);
+                    Vec3 lastVisible = TraceLine(line, eye, visibilityTree);
+                    AddSegment(eye, lastVisible);
                 }
             }
 
@@ -75,34 +76,41 @@ namespace MathDebbuger.BSP
             visibilityTreeText = visibilityTree.ToString();
         }
 
-        private void TraceLine(Vec3 origin, Vec3 end, RoomNode node)
+        private Vec3 TraceLine(Line line, Vec3 eye, RoomNode node)
         {
-            Vec3 direction = Vec3.Normalize(end - origin);
-            float remaining = Vec3.Distance(origin, end);
+            Vec3 lastInside = eye;
 
-            for (int depth = 0; depth < rooms.Count; depth++)
+            for (int i = line.points.Count - 1; i >= 0; i--)
             {
-                float exitDistance = node.Room.GetExitDistance(origin, direction);
+                Vec3 point = line.points[i].position;
 
-                if (exitDistance >= remaining)
+                if (node.Room.Contains(point))
                 {
-                    AddSegment(origin, end);
-                    return;
+                    lastInside = point;
+                    continue;
                 }
 
-                Vec3 exitPoint = origin + direction * exitDistance;
-                AddSegment(origin, exitPoint);
+                Door door = node.Room.FindDoorCrossed(lastInside, point);
 
-                Door door = node.Room.FindDoorAt(exitPoint);
-                if (door == null)
+                if (door != null)
                 {
-                    return;
+                    Room nextRoom = door.GetOtherRoom(node.Room);
+                    if (nextRoom.Contains(point))
+                    {
+                        node = node.GetOrAddChild(door);
+                        lastInside = point;
+                    }
+
+                    continue;
                 }
 
-                node = node.GetOrAddChild(door);
-                origin = exitPoint;
-                remaining -= exitDistance;
+                if (node.Room.IsInNeighbor(point))
+                {
+                    return lastInside;
+                }
             }
+
+            return lastInside;
         }
 
         private Room FindRoomContaining(Vec3 point)
