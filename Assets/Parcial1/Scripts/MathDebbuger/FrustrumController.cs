@@ -223,7 +223,6 @@ namespace MathDebbuger
 
             for (int i = 0; i < linesAmountV; i++)
             {
-                // Cada linea va en el centro de su franja: quedan repartidas parejo y centradas (con 1 sola, va al medio).
                 float v = (i + 0.5f) / linesAmountV;
 
                 Vec3 nearLeftPoint = Vec3.Lerp(nearUpperLeftVertex, nearLowerLeftVertex, v);
@@ -231,7 +230,6 @@ namespace MathDebbuger
                 Vec3 nearRightPoint = Vec3.Lerp(nearUpperRightVertex, nearLowerRightVertex, v);
                 Vec3 farRightPoint = Vec3.Lerp(farUpperRightVertex, farLowerRightVertex, v);
 
-                // Una lista nueva por fila, para que cada fila tenga solo sus lineas.
                 List<Line> listAux = new List<Line>();
 
                 for (int j = 0; j < linesAmountH; j++)

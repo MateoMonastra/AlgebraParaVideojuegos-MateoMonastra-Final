@@ -3,15 +3,10 @@ using System.Text;
 
 namespace MathDebbuger.BSP
 {
-    /// <summary>
-    /// Nodo del árbol de visibilidad. La raíz es la habitación donde está el jugador
-    /// y cada hijo es una habitación que se ve a través de una puerta de su padre.
-    /// </summary>
     public class RoomNode
     {
         public Room Room { get; }
 
-        /// <summary>Puerta por la que se llega a esta habitación desde el padre (null en la raíz).</summary>
         public Door Door { get; }
 
         public RoomNode Parent { get; }
@@ -25,7 +20,6 @@ namespace MathDebbuger.BSP
             Parent = parent;
         }
 
-        /// <summary>Devuelve el hijo al que se llega por esa puerta, y lo crea si todavía no existe.</summary>
         public RoomNode GetOrAddChild(Door door)
         {
             foreach (RoomNode child in Children)
@@ -41,7 +35,6 @@ namespace MathDebbuger.BSP
             return newChild;
         }
 
-        /// <summary>True si la habitación está en este nodo o en alguno de sus descendientes.</summary>
         public bool Contains(Room room)
         {
             if (Room == room)

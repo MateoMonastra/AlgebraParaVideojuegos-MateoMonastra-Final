@@ -2,13 +2,8 @@ using UnityEngine;
 
 namespace MathDebbuger.BSP
 {
-    /// <summary>
-    /// Puerta entre dos habitaciones. Es una conexión del árbol: si un rayo pasa por la puerta,
-    /// la habitación del otro lado se ve.
-    /// </summary>
     public class Door : MonoBehaviour
     {
-        // Entre las paredes de dos habitaciones queda un hueco, así que se agrega un margen a la profundidad.
         private const float DepthTolerance = 0.25f;
 
         [SerializeField] private Room[] rooms = new Room[2];
@@ -23,10 +18,6 @@ namespace MathDebbuger.BSP
 
         public Room[] Rooms => rooms;
 
-        /// <summary>
-        /// Guarda la forma de la puerta: un cubo de 1x1x1 escalado, así que su tamaño es la escala
-        /// y sus ejes son los del transform.
-        /// </summary>
         public void Init()
         {
             center = new Vec3(transform.position);
@@ -40,10 +31,6 @@ namespace MathDebbuger.BSP
             halfDepth = size.z / 2f;
         }
 
-        /// <summary>
-        /// El punto está en la puerta si, medido sobre cada eje de la puerta (producto punto),
-        /// no se aleja del centro más que la mitad del tamaño.
-        /// </summary>
         public bool Contains(Vec3 point)
         {
             Vec3 offset = point - center;
