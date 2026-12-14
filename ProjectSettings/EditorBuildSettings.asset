@@ -4,5 +4,17 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Parcial1/Scenes/Dll.unity
+    guid: a8e243a9a2477d34faa1a7346c23fb9e
+  - enabled: 1
+    path: Assets/Parcial1/Scenes/BSP.unity
+    guid: 4e4842deb065e2b498437924172ba5ed
+  - enabled: 1
+    path: Assets/Parcial1/Scenes/SampleScene.unity
+    guid: 9fc0d4010bbf28b4594072e72b8655ab
+  - enabled: 1
+    path: Assets/Parcial2/Scenes/DllExercises.unity
+    guid: 669c6c45953b4b7a919dcacc7c516fd4
   m_configObjects: {}
