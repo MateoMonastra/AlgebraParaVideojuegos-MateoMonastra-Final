@@ -220,54 +220,26 @@ namespace MathDebbuger
         private void SetLines()
         {
             List<List<Line>> ListofListAux = new List<List<Line>>();
-            List<Line> listAux = new List<Line>();
 
-            for (int i = 1; i < linesAmountV + 1; i++)
+            for (int i = 0; i < linesAmountV; i++)
             {
-                Vec3 nearLeftPoint;
-                Vec3 farLeftPoint;
-                Vec3 nearRightPoint;
-                Vec3 farRightPoint;
+                // Cada linea va en el centro de su franja: quedan repartidas parejo y centradas (con 1 sola, va al medio).
+                float v = (i + 0.5f) / linesAmountV;
 
-                if (linesAmountV == 1)
+                Vec3 nearLeftPoint = Vec3.Lerp(nearUpperLeftVertex, nearLowerLeftVertex, v);
+                Vec3 farLeftPoint = Vec3.Lerp(farUpperLeftVertex, farLowerLeftVertex, v);
+                Vec3 nearRightPoint = Vec3.Lerp(nearUpperRightVertex, nearLowerRightVertex, v);
+                Vec3 farRightPoint = Vec3.Lerp(farUpperRightVertex, farLowerRightVertex, v);
+
+                // Una lista nueva por fila, para que cada fila tenga solo sus lineas.
+                List<Line> listAux = new List<Line>();
+
+                for (int j = 0; j < linesAmountH; j++)
                 {
-                    nearLeftPoint = Vec3.Lerp(nearUpperLeftVertex, nearLowerLeftVertex,
-                        0.5f / linesAmountV * (float)i);
-                    farLeftPoint = Vec3.Lerp(farUpperLeftVertex, farLowerLeftVertex,
-                        0.5f / linesAmountV * (float)i);
+                    float t = (j + 0.5f) / linesAmountH;
 
-                    nearRightPoint = Vec3.Lerp(nearUpperRightVertex, nearLowerRightVertex,
-                        0.5f / linesAmountV * (float)i);
-                    farRightPoint = Vec3.Lerp(farUpperRightVertex, farLowerRightVertex,
-                        0.5f / linesAmountV * (float)i);
-                }
-                else
-                {
-                    nearLeftPoint = Vec3.Lerp(nearUpperLeftVertex, nearLowerLeftVertex,
-                        1.0f / linesAmountV * (float)i);
-                    farLeftPoint = Vec3.Lerp(farUpperLeftVertex, farLowerLeftVertex,
-                        1.0f / linesAmountV * (float)i);
-
-                    nearRightPoint = Vec3.Lerp(nearUpperRightVertex, nearLowerRightVertex,
-                        1.0f / linesAmountV * (float)i);
-                    farRightPoint = Vec3.Lerp(farUpperRightVertex, farLowerRightVertex,
-                        1.0f / linesAmountV * (float)i);
-                }
-
-                for (var j = 0; j < linesAmountH; j++)
-                {
-                    float t;
-                    if (linesAmountH == 1)
-                    {
-                        t = (0.5f / linesAmountH) * ((float)j + 1.0f);
-                    }
-                    else
-                    {
-                        t = (1.0f / linesAmountH) * ((float)j + 1.0f);
-                    }
-
-                    var newNear = (Vec3.Lerp(nearLeftPoint, nearRightPoint, t));
-                    var newFar = (Vec3.Lerp(farLeftPoint, farRightPoint, t));
+                    var newNear = Vec3.Lerp(nearLeftPoint, nearRightPoint, t);
+                    var newFar = Vec3.Lerp(farLeftPoint, farRightPoint, t);
 
                     var newLine = new Line(newNear, newFar, amountPoints, pointSpacing);
                     listAux.Add(newLine);
